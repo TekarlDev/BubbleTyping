@@ -49,6 +49,10 @@ export const en = {
     weakKeysEmpty: "No weak keys recorded yet — type a few rounds first!",
     retrySame: "Retry Same Text",
     ghostLabel: "Ghost PB",
+    ghostOff: "Ghost",
+    ghostPb: "PB",
+    ghostCustom: "Target",
+    ghostTargetLabel: "Target {wpm} WPM",
   },
   results: {
     title: "Session Complete",
@@ -185,6 +189,7 @@ export const en = {
     zenFinish: "Finish Zen session",
     arcadeRestart: "Restart Arcade game",
     arcadeStart: "Start / Play Again (Arcade)",
+    toggleGhost: "Toggle Ghost / Pacer",
     hintBar: "Shortcuts",
   },
 } as const;

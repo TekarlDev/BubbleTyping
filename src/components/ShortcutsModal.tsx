@@ -35,6 +35,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
     { keys: ["Alt", "P"], label: t("shortcuts.togglePunctuation") },
     { keys: ["Alt", "N"], label: t("shortcuts.toggleNumbers") },
     { keys: ["Alt", "K"], label: t("shortcuts.toggleKeyboard") },
+    { keys: ["Alt", "G"], label: t("shortcuts.toggleGhost") },
     { keys: ["Alt", "M"], label: t("shortcuts.toggleAudio") },
     { keys: ["Alt", "T"], label: t("shortcuts.cycleTheme") },
     { keys: ["Alt", "H"], label: t("shortcuts.openHelp") },

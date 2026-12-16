@@ -51,6 +51,10 @@ export const de: TranslationDict = {
     weakKeysEmpty: "Noch keine schwachen Tasten erfasst — tippe zuerst ein paar Runden!",
     retrySame: "Gleichen Text wiederholen",
     ghostLabel: "Ghost-Bestwert",
+    ghostOff: "Ghost",
+    ghostPb: "Bestwert",
+    ghostCustom: "Ziel",
+    ghostTargetLabel: "Ziel {wpm} WPM",
   },
   results: {
     title: "Runde beendet",
@@ -187,6 +191,7 @@ export const de: TranslationDict = {
     zenFinish: "Zen-Runde beenden",
     arcadeRestart: "Arcade-Spiel neu starten",
     arcadeStart: "Starten / Nochmal spielen (Arcade)",
+    toggleGhost: "Ghost / Ziel-WPM umschalten",
     hintBar: "Shortcuts",
   },
 };

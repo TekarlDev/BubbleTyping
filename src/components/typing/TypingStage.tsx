@@ -11,11 +11,13 @@ import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Flame,
+  Ghost,
   Keyboard,
   RotateCcw,
   ShieldAlert,
   Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import {
@@ -191,6 +193,10 @@ export function TypingStage() {
     { key: string; errorPct: number }[]
   >([]);
   const [ghostPbWpm, setGhostPbWpm] = useState<number | null>(null);
+  const [ghostMode, setGhostMode] = useState<"off" | "pb" | "custom">("off");
+  const [ghostCustomWpm, setGhostCustomWpm] = useState<number>(60);
+  const [ghostWpmDraft, setGhostWpmDraft] = useState<string>("60");
+  const lastActiveGhostModeRef = useRef<"pb" | "custom">("pb");
 
   // Typing session state
   const initialContent = useMemo(() => buildSessionContent(config), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -268,9 +274,61 @@ export function TypingStage() {
     [config]
   );
 
-  // Load Ghost PB WPM for current mode + subMode + language
+  // Restore saved Ghost preferences on client (default remains "off")
   useEffect(() => {
-    if (config.mode === "zen") return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const savedMode = window.localStorage.getItem("bt_ghost_mode");
+        const savedWpm = Number(window.localStorage.getItem("bt_ghost_wpm"));
+        if (Number.isFinite(savedWpm) && savedWpm >= 10 && savedWpm <= 250) {
+          const clamped = Math.round(savedWpm);
+          setGhostCustomWpm(clamped);
+          setGhostWpmDraft(String(clamped));
+        }
+        if (savedMode === "pb" || savedMode === "custom") {
+          lastActiveGhostModeRef.current = savedMode;
+          setGhostMode(savedMode);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updateGhostMode = useCallback((next: "off" | "pb" | "custom") => {
+    setGhostMode(next);
+    if (next === "pb" || next === "custom") {
+      lastActiveGhostModeRef.current = next;
+    }
+    try {
+      window.localStorage.setItem("bt_ghost_mode", next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const commitGhostCustomWpm = useCallback((raw: string) => {
+    const parsed = Number(raw);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(10, Math.min(250, Math.round(parsed)))
+      : 60;
+    setGhostCustomWpm(clamped);
+    setGhostWpmDraft(String(clamped));
+    try {
+      window.localStorage.setItem("bt_ghost_wpm", String(clamped));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Load Ghost PB WPM only when Ghost PB mode is enabled
+  useEffect(() => {
+    if (config.mode === "zen" || ghostMode !== "pb") return;
     let cancelled = false;
     const { subMode, langKey } = getSubModeKey(config);
     getTypingSessions()
@@ -295,7 +353,7 @@ export function TypingStage() {
     return () => {
       cancelled = true;
     };
-  }, [config, result]);
+  }, [config, result, ghostMode]);
 
   // Load weak keys from IndexedDB when switching to weak-keys mode
   useEffect(() => {
@@ -611,6 +669,17 @@ export function TypingStage() {
         } else if (key === "k") {
           e.preventDefault();
           setShowKeyboard((prev) => !prev);
+        } else if (key === "g") {
+          e.preventDefault();
+          setGhostMode((prev) => {
+            const next = prev === "off" ? lastActiveGhostModeRef.current : "off";
+            try {
+              window.localStorage.setItem("bt_ghost_mode", next);
+            } catch {
+              // Ignore storage errors
+            }
+            return next;
+          });
         }
         return;
       }
@@ -964,14 +1033,19 @@ export function TypingStage() {
     return " ";
   }, [config.mode, words, wordIndex, currentInput]);
 
-  const activeGhostPbWpm = config.mode === "zen" ? null : ghostPbWpm;
+  const activeGhostWpm =
+    config.mode === "zen" || ghostMode === "off"
+      ? null
+      : ghostMode === "pb"
+        ? ghostPbWpm
+        : ghostCustomWpm;
   const activeWeakKeyDetails = config.mode === "weak-keys" ? weakKeyDetails : [];
 
   const ghostPosition = (() => {
-    if (status !== "running" || !activeGhostPbWpm || config.mode === "zen" || words.length === 0) {
+    if (status !== "running" || !activeGhostWpm || config.mode === "zen" || words.length === 0) {
       return null;
     }
-    let remaining = Math.floor((activeGhostPbWpm * 5 * elapsedMs) / 60000);
+    let remaining = Math.floor((activeGhostWpm * 5 * elapsedMs) / 60000);
     for (let wIdx = 0; wIdx < words.length; wIdx++) {
       const len = words[wIdx].length;
       if (remaining <= len) {
@@ -1241,19 +1315,122 @@ export function TypingStage() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowKeyboard((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer"
-          style={{
-            borderColor: showKeyboard ? "var(--accent)" : "var(--border-card)",
-            color: showKeyboard ? "var(--accent)" : "var(--text-muted)",
-            backgroundColor: "var(--bg-card)",
-          }}
-        >
-          <Keyboard className="w-3.5 h-3.5" />
-          {tr(t, "typing.virtualKeyboard", "Keyboard")}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {config.mode !== "zen" &&
+            (ghostMode === "off" ? (
+              <button
+                type="button"
+                onClick={() => updateGhostMode(lastActiveGhostModeRef.current)}
+                aria-pressed={false}
+                title="Alt + G"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors"
+                style={{
+                  borderColor: "var(--border-card)",
+                  color: "var(--text-muted)",
+                  backgroundColor: "var(--bg-card)",
+                }}
+              >
+                <Ghost className="w-3.5 h-3.5" />
+                {tr(t, "typing.ghostOff", "Ghost")}
+              </button>
+            ) : (
+              <div
+                className="inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-xs"
+                style={{
+                  borderColor: "var(--accent)",
+                  backgroundColor: "var(--bg-card)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <Ghost className="w-3.5 h-3.5 ml-1" style={{ color: "var(--accent)" }} />
+                <button
+                  type="button"
+                  onClick={() => updateGhostMode("pb")}
+                  aria-pressed={ghostMode === "pb"}
+                  className="px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor:
+                      ghostMode === "pb" ? "var(--accent)" : "transparent",
+                    color: ghostMode === "pb" ? "#fff" : "var(--text-muted)",
+                  }}
+                >
+                  {tr(t, "typing.ghostPb", "PB")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateGhostMode("custom")}
+                  aria-pressed={ghostMode === "custom"}
+                  className="px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor:
+                      ghostMode === "custom" ? "var(--accent)" : "transparent",
+                    color: ghostMode === "custom" ? "#fff" : "var(--text-muted)",
+                  }}
+                >
+                  {tr(t, "typing.ghostCustom", "Target")}
+                </button>
+                {ghostMode === "custom" && (
+                  <label className="inline-flex items-center gap-1 pl-1">
+                    <input
+                      type="number"
+                      min={10}
+                      max={250}
+                      value={ghostWpmDraft}
+                      onChange={(e) => {
+                        setGhostWpmDraft(e.target.value);
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val) && val >= 10 && val <= 250) {
+                          setGhostCustomWpm(Math.round(val));
+                        }
+                      }}
+                      onBlur={() => commitGhostCustomWpm(ghostWpmDraft)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          commitGhostCustomWpm(ghostWpmDraft);
+                          inputRef.current?.focus({ preventScroll: true });
+                        }
+                      }}
+                      aria-label={tr(t, "typing.ghostCustom", "Target WPM")}
+                      className="w-12 rounded border px-1 py-0.5 text-center font-mono text-xs outline-none"
+                      style={{
+                        borderColor: "var(--border-card)",
+                        backgroundColor: "var(--bg-card-strong)",
+                        color: "var(--text-primary)",
+                      }}
+                    />
+                    <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      WPM
+                    </span>
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateGhostMode("off")}
+                  aria-label="Disable Ghost"
+                  title="Alt + G"
+                  className="ml-0.5 rounded p-0.5 cursor-pointer hover:opacity-80"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+
+          <button
+            type="button"
+            onClick={() => setShowKeyboard((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer"
+            style={{
+              borderColor: showKeyboard ? "var(--accent)" : "var(--border-card)",
+              color: showKeyboard ? "var(--accent)" : "var(--text-muted)",
+              backgroundColor: "var(--bg-card)",
+            }}
+          >
+            <Keyboard className="w-3.5 h-3.5" />
+            {tr(t, "typing.virtualKeyboard", "Keyboard")}
+          </button>
+        </div>
       </div>
 
       {/* Custom Text Editor */}
@@ -1397,21 +1574,27 @@ export function TypingStage() {
             {liveWpm} WPM
           </span>
 
-          {status === "running" && activeGhostPbWpm !== null && (
+          {status === "running" && activeGhostWpm !== null && (
             <span
               className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border"
               style={{
                 borderColor:
-                  liveWpm >= activeGhostPbWpm ? "var(--success)" : "var(--border-card)",
+                  liveWpm >= activeGhostWpm ? "var(--success)" : "var(--border-card)",
                 color:
-                  liveWpm >= activeGhostPbWpm ? "var(--success)" : "var(--text-secondary)",
+                  liveWpm >= activeGhostWpm ? "var(--success)" : "var(--text-secondary)",
                 backgroundColor: "var(--bg-card)",
               }}
             >
-              {tr(t, "typing.ghostLabel", "Ghost PB")}:{" "}
-              {liveWpm - activeGhostPbWpm >= 0
-                ? `+${liveWpm - activeGhostPbWpm}`
-                : liveWpm - activeGhostPbWpm}{" "}
+              {ghostMode === "custom"
+                ? tr(t, "typing.ghostTargetLabel", "Target {wpm} WPM").replace(
+                    "{wpm}",
+                    String(activeGhostWpm)
+                  )
+                : tr(t, "typing.ghostLabel", "Ghost PB")}
+              :{" "}
+              {liveWpm - activeGhostWpm >= 0
+                ? `+${liveWpm - activeGhostWpm}`
+                : liveWpm - activeGhostWpm}{" "}
               WPM
             </span>
           )}

@@ -51,6 +51,10 @@ export const fr: TranslationDict = {
     weakKeysEmpty: "Aucune touche faible enregistrée — faites quelques sessions d'abord !",
     retrySame: "Rejouer le même texte",
     ghostLabel: "Fantôme RP",
+    ghostOff: "Fantôme",
+    ghostPb: "RP",
+    ghostCustom: "Cible",
+    ghostTargetLabel: "Cible {wpm} MPM",
   },
   results: {
     title: "Session terminée",
@@ -187,6 +191,7 @@ export const fr: TranslationDict = {
     zenFinish: "Terminer la session Zen",
     arcadeRestart: "Redémarrer l'Arcade",
     arcadeStart: "Démarrer / Rejouer (Arcade)",
+    toggleGhost: "Activer/désactiver le fantôme",
     hintBar: "Raccourcis",
   },
 };
