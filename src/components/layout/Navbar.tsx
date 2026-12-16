@@ -22,6 +22,7 @@ import { THEMES, applyTheme, getStoredTheme } from "@/lib/themes";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { ShortcutsModal } from "@/components/ShortcutsModal";
+import { BubbleLogo } from "@/components/BubbleLogo";
 
 const AUDIO_STORAGE_KEY = "bt_muted";
 const LOCALES: { code: LanguageCode; label: string }[] = [
@@ -141,21 +142,9 @@ export function Navbar() {
         {/* Brand */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 font-bold tracking-tight text-[var(--text-primary)] shrink-0"
+          className="flex items-center shrink-0 transition-transform hover:scale-[1.02]"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/60 shadow-sm"
-            style={{
-              background:
-                "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), var(--accent))",
-            }}
-          >
-            <span className="h-2 w-2 -translate-x-1 -translate-y-1 rounded-full bg-white/90" />
-          </span>
-          <span className="text-lg">
-            Bubble<span className="text-[var(--accent)]">Typing</span>
-          </span>
+          <BubbleLogo size={36} showWordmark />
         </Link>
 
         {/* Desktop Nav */}

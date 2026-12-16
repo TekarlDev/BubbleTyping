@@ -1,18 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#007FFF" />
-      <stop offset="100%" stop-color="#00B4D8" />
+      <stop offset="0%" stop-color="#5EA9F0" />
+      <stop offset="52%" stop-color="#007FFF" />
+      <stop offset="100%" stop-color="#A78BFA" />
     </linearGradient>
-    <radialGradient id="shine" cx="35%" cy="30%" r="60%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    <radialGradient id="shine" cx="32%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.82" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
     </radialGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <circle cx="256" cy="256" r="150" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.6" stroke-width="10" />
-  <circle cx="256" cy="256" r="144" fill="url(#shine)" />
-  <circle cx="195" cy="185" r="24" fill="#ffffff" fill-opacity="0.65" />
-  <circle cx="365" cy="145" r="34" fill="#ffffff" fill-opacity="0.22" />
-  <text x="256" y="286" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="136" font-weight="800" fill="#ffffff">BT</text>
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <circle cx="248" cy="272" r="168" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="10" />
+  <circle cx="248" cy="272" r="164" fill="url(#shine)" />
+  <rect x="164" y="196" width="168" height="152" rx="38" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="12" />
+  <path d="M210 240H242C254 240 262 246 262 256C262 263 257 268 250 270C259 272 265 278 265 287C265 298 255 305 242 305H210V240Z" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round" />
+  <line x1="292" y1="234" x2="292" y2="310" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" />
+  <ellipse cx="178" cy="166" rx="28" ry="15" transform="rotate(-28 178 166)" fill="#FFFFFF" fill-opacity="0.8" />
+  <circle cx="394" cy="126" r="38" fill="#F6C8E8" fill-opacity="0.92" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="8" />
+  <circle cx="432" cy="196" r="20" fill="#7EC8F8" fill-opacity="0.92" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="6" />
 </svg>
