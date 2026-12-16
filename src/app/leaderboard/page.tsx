@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Gamepad2, Keyboard, RefreshCw, Trophy, User } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Calendar, Gamepad2, Keyboard, RefreshCw, Trophy, User } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import type { LeaderboardEntry } from "@/types/api";
 
@@ -116,25 +117,38 @@ export default function LeaderboardPage() {
       </div>
 
       {/* Mode Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {modeTabs.map(({ id, label, icon: Icon }) => {
-          const active = mode === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => handleModeChange(id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
-                active
-                  ? "bg-[var(--accent)] text-white shadow-sm"
-                  : "border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-card-strong)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {modeTabs.map(({ id, label, icon: Icon }) => {
+            const active = mode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleModeChange(id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[var(--accent)] text-white shadow-sm"
+                    : "border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-card-strong)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === "daily" && (
+          <Link
+            href="/?mode=daily"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+          >
+            <Calendar className="h-4 w-4" />
+            <span>{t("leaderboard.daily")}</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
 
       {/* Secondary Filters */}

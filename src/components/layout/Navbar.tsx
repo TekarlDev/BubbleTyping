@@ -137,7 +137,8 @@ export function Navbar() {
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-[var(--border-card)] bg-[var(--bg-card)] backdrop-blur-xl">
+    <>
+      <header className="sticky top-0 z-30 w-full border-b border-[var(--border-card)] bg-[var(--bg-card)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         {/* Brand */}
         <Link
@@ -332,6 +333,8 @@ export function Navbar() {
         </div>
       )}
 
+      </header>
+
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
@@ -344,6 +347,6 @@ export function Navbar() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
-    </header>
+    </>
   );
 }

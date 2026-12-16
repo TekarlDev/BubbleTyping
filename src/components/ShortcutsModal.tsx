@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Command, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -24,7 +25,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const items: { keys: string[]; altKeys?: string[]; label: string }[] = [
     { keys: ["Tab", "Enter"], label: t("shortcuts.restart") },
@@ -43,16 +44,16 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
     { keys: ["Alt", "Space"], label: t("shortcuts.arcadePause") },
   ];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={t("shortcuts.title")}
       onClick={onClose}
     >
       <div
-        className="glass-card-strong w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4"
+        className="glass-card-strong my-auto w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-card)] pb-3">
@@ -115,6 +116,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           ))}
         </ul>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

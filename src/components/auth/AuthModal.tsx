@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { LogOut, ShieldAlert, Trash2, User, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import type { AuthUser } from "@/types/api";
@@ -25,7 +26,19 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
 
   const handleLogout = async () => {
     setBusy(true);
@@ -58,16 +71,16 @@ export function AuthModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border p-6 shadow-2xl backdrop-blur-xl space-y-5"
+        className="my-auto w-full max-w-md rounded-3xl border p-6 shadow-2xl backdrop-blur-xl space-y-5"
         style={{
           backgroundColor: "var(--bg-card-strong)",
           borderColor: "var(--border-card)",
@@ -246,6 +259,7 @@ export function AuthModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
