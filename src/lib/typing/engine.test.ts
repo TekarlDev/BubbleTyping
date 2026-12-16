@@ -11,6 +11,8 @@ import {
   buildWpmTimeline,
   calculateConsistency,
   calculateMetrics,
+  generateCodeLines,
+  generateMoreTimeWords,
   generateText,
   sanitizeCustomText,
 } from "./engine";
@@ -157,6 +159,34 @@ describe("generateText", () => {
     expect(a).toEqual(b);
     expect(a[0][0]).toBe(a[0][0].toLocaleUpperCase("de"));
     expect(a.some((w) => w[0] === w[0].toLocaleUpperCase("de") && w[0] !== w[0].toLowerCase())).toBe(true);
+  });
+
+  it("generates additional words for time mode buffer extension", () => {
+    const moreDefault = generateMoreTimeWords({ ...BASE_CONFIG, mode: "time" });
+    expect(moreDefault).toHaveLength(40);
+    const moreCustom = generateMoreTimeWords(
+      { ...BASE_CONFIG, mode: "time", language: "fr", punctuation: true },
+      15
+    );
+    expect(moreCustom).toHaveLength(15);
+    expect(generateMoreTimeWords(BASE_CONFIG, 0)).toEqual([]);
+  });
+
+  it("preserves multi-line code snippet structure and matches flat generateText", () => {
+    const { title, lines } = generateCodeLines("javascript", "code-seed-1");
+    expect(title.length).toBeGreaterThan(0);
+    expect(lines.length).toBeGreaterThanOrEqual(1);
+    lines.forEach((line) => {
+      expect(line.length).toBeGreaterThan(0);
+      line.forEach((token) => expect(token.trim().length).toBeGreaterThan(0));
+    });
+    const flat = generateText({
+      ...BASE_CONFIG,
+      mode: "code",
+      codeLanguage: "javascript",
+      seed: "code-seed-1",
+    });
+    expect(lines.flat()).toEqual(flat);
   });
 });
 

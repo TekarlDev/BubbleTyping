@@ -76,6 +76,16 @@ describe("stepArcadeState", () => {
     const next = stepArcadeState(state, 200, () => 0.5);
     expect(next.bubbles.length).toBe(1);
   });
+
+  it("clamps spawned bubble x position within [0.14, 0.86]", () => {
+    const state = playingState({ nextSpawnMs: 50 });
+    const leftEdge = stepArcadeState(state, 100, () => 0);
+    const rightEdge = stepArcadeState(state, 100, () => 0.999999);
+    expect(leftEdge.bubbles[0].x).toBeGreaterThanOrEqual(0.14);
+    expect(leftEdge.bubbles[0].x).toBeLessThanOrEqual(0.86);
+    expect(rightEdge.bubbles[0].x).toBeGreaterThanOrEqual(0.14);
+    expect(rightEdge.bubbles[0].x).toBeLessThanOrEqual(0.86);
+  });
 });
 
 describe("processArcadeChar & unlockArcadeBubble", () => {

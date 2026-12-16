@@ -114,6 +114,7 @@ export function BubblePopGame() {
   const savedGameIdRef = useRef<string | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const isComposingRef = useRef(false);
+  const lastTabPressAtRef = useRef<number>(0);
 
   useEffect(() => {
     stateRef.current = gameState;
@@ -366,8 +367,32 @@ export function BubblePopGame() {
         return;
       }
 
-      if (isInputFocused) return;
       if (document.querySelector('[role="dialog"]')) return;
+
+      if (e.key === "Tab") {
+        e.preventDefault();
+        lastTabPressAtRef.current = Date.now();
+        return;
+      }
+
+      if (
+        e.key === "Enter" &&
+        lastTabPressAtRef.current > 0 &&
+        Date.now() - lastTabPressAtRef.current <= 1200
+      ) {
+        e.preventDefault();
+        lastTabPressAtRef.current = 0;
+        startGame(stateRef.current.difficulty, stateRef.current.language);
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        startGame(stateRef.current.difficulty, stateRef.current.language);
+        return;
+      }
+
+      if (isInputFocused) return;
 
       if (e.altKey && e.code === "Space") {
         if (
@@ -556,25 +581,40 @@ export function BubblePopGame() {
           )}
 
           {(gameState.status === "playing" || gameState.status === "paused") && (
-            <button
-              type="button"
-              onClick={togglePause}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
-              style={{
-                borderColor: "var(--border-card)",
-                backgroundColor: "var(--bg-card-strong)",
-              }}
-            >
-              {gameState.status === "paused" ? (
-                <>
-                  <Play className="w-3.5 h-3.5" /> Resume
-                </>
-              ) : (
-                <>
-                  <Pause className="w-3.5 h-3.5" /> Pause
-                </>
-              )}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={togglePause}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
+                style={{
+                  borderColor: "var(--border-card)",
+                  backgroundColor: "var(--bg-card-strong)",
+                }}
+              >
+                {gameState.status === "paused" ? (
+                  <>
+                    <Play className="w-3.5 h-3.5" /> {tr(t, "arcade.resume", "Resume")}
+                  </>
+                ) : (
+                  <>
+                    <Pause className="w-3.5 h-3.5" /> {tr(t, "arcade.pause", "Pause")}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => startGame(gameState.difficulty, gameState.language)}
+                title="Alt + R / Tab + Enter"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
+                style={{
+                  borderColor: "var(--border-card)",
+                  backgroundColor: "var(--bg-card-strong)",
+                }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {tr(t, "arcade.restart", "Restart")}
+              </button>
+            </>
           )}
         </div>
       </div>

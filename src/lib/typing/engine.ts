@@ -73,6 +73,44 @@ export function pickCodeSnippet(
   return list[idx] ?? list[0];
 }
 
+/**
+ * Generates multi-line tokenized code snippet metadata while preserving line boundaries.
+ */
+export function generateCodeLines(
+  codeLanguage: CodeLanguage = "javascript",
+  seed?: string
+): { title: string; lines: string[][] } {
+  const snippet = pickCodeSnippet(codeLanguage, seed);
+  const lines = snippet.code
+    .split(/\r?\n/)
+    .map((line) => line.split(/\s+/).filter(Boolean))
+    .filter((tokens) => tokens.length > 0);
+  return { title: snippet.title, lines };
+}
+
+/**
+ * Generates additional words to dynamically extend an active Time mode buffer.
+ */
+export function generateMoreTimeWords(
+  config: TypingConfig,
+  count = 40
+): string[] {
+  if (count <= 0) return [];
+  const corpus = WORD_CORPORA[config.language] ?? EN_WORDS;
+  const rng = Math.random;
+  const raw = sampleWords(corpus, count, rng);
+  return applyModifiers(
+    raw,
+    {
+      punctuation: config.punctuation,
+      numbers: config.numbers,
+      capitalization: Boolean(config.capitalization),
+      language: config.language,
+    },
+    rng
+  );
+}
+
 const PUNCTUATION_MARKS = [",", ",", ".", ".", "!", "?", ";", ":"];
 
 function capitalizeWord(word: string, language: LanguageCode): string {
@@ -177,8 +215,7 @@ export function generateText(config: TypingConfig): string[] {
   }
 
   if (config.mode === "code") {
-    const snippet = pickCodeSnippet(config.codeLanguage ?? "javascript", config.seed);
-    return snippet.code.split(/\s+/).filter(Boolean);
+    return generateCodeLines(config.codeLanguage ?? "javascript", config.seed).lines.flat();
   }
 
   if (config.mode === "daily") {

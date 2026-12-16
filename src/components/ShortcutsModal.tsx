@@ -26,8 +26,9 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
 
   if (!open) return null;
 
-  const items: { keys: string[]; label: string }[] = [
+  const items: { keys: string[]; altKeys?: string[]; label: string }[] = [
     { keys: ["Tab", "Enter"], label: t("shortcuts.restart") },
+    { keys: ["Shift", "Enter"], label: t("shortcuts.zenFinish") },
     { keys: ["Esc"], label: t("shortcuts.focusInput") },
     { keys: ["Alt", "C"], label: t("shortcuts.toggleCap") },
     { keys: ["Alt", "P"], label: t("shortcuts.togglePunctuation") },
@@ -36,6 +37,8 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
     { keys: ["Alt", "M"], label: t("shortcuts.toggleAudio") },
     { keys: ["Alt", "T"], label: t("shortcuts.cycleTheme") },
     { keys: ["Alt", "H"], label: t("shortcuts.openHelp") },
+    { keys: ["Enter"], label: t("shortcuts.arcadeStart") },
+    { keys: ["Alt", "R"], altKeys: ["Tab", "Enter"], label: t("shortcuts.arcadeRestart") },
     { keys: ["Esc"], label: t("shortcuts.arcadeUnlock") },
     { keys: ["Alt", "Space"], label: t("shortcuts.arcadePause") },
   ];
@@ -92,6 +95,21 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
                     </kbd>
                   </span>
                 ))}
+                {item.altKeys && (
+                  <>
+                    <span className="text-xs text-[var(--text-muted)] mx-0.5">/</span>
+                    {item.altKeys.map((k, kIdx) => (
+                      <span key={`alt-${kIdx}`} className="inline-flex items-center gap-1">
+                        {kIdx > 0 && (
+                          <span className="text-xs text-[var(--text-muted)]">+</span>
+                        )}
+                        <kbd className="rounded-lg border border-[var(--border-card)] bg-[var(--bg-card)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)] shadow-xs">
+                          {k}
+                        </kbd>
+                      </span>
+                    ))}
+                  </>
+                )}
               </span>
             </li>
           ))}

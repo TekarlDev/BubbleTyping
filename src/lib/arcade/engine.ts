@@ -127,11 +127,13 @@ function spawnBubble(
   const speed = BASE_SPEED[state.difficulty] * waveScale * (0.88 + rng() * 0.24);
   const radius = Math.min(48, Math.max(28, 22 + word.length * 3.2));
 
+  const x = Math.min(0.86, Math.max(0.14, 0.14 + rng() * 0.72));
+
   return {
     id: nextBubbleId(),
     word,
     typedCount: 0,
-    x: 0.12 + rng() * 0.76,
+    x,
     y: 0.03,
     speed,
     kind,

@@ -205,6 +205,29 @@ interface VirtualKeyboardProps {
   visible?: boolean;
 }
 
+const SHIFTED_SYMBOLS = new Set([
+  "!",
+  "?",
+  ":",
+  ";",
+  '"',
+  "@",
+  "#",
+  "(",
+  ")",
+  "_",
+  "+",
+  "*",
+  "&",
+  "%",
+  "$",
+  "=",
+  "/",
+  "§",
+  "°",
+  ">",
+]);
+
 export function VirtualKeyboard({
   language,
   activeKey,
@@ -217,7 +240,10 @@ export function VirtualKeyboard({
   const normalizedActive = activeKey?.toLowerCase() ?? null;
   const normalizedExpected = expectedKey?.toLowerCase() ?? null;
   const needsShift = Boolean(
-    expectedKey && expectedKey !== expectedKey.toLowerCase() && expectedKey === expectedKey.toUpperCase()
+    expectedKey &&
+      ((expectedKey !== expectedKey.toLowerCase() &&
+        expectedKey === expectedKey.toUpperCase()) ||
+        SHIFTED_SYMBOLS.has(expectedKey))
   );
   const shiftPressed = activeKey === "Shift";
 

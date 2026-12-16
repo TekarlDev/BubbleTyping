@@ -21,6 +21,8 @@ import { useI18n } from "@/lib/i18n/context";
 import {
   buildWpmTimeline,
   calculateMetrics,
+  generateCodeLines,
+  generateMoreTimeWords,
   generateText,
   pickQuote,
 } from "@/lib/typing/engine";
@@ -35,6 +37,7 @@ import {
 import {
   enqueueSync,
   getKeyStats,
+  getTypingSessions,
   mergeKeyStats,
   saveTypingSession,
 } from "@/lib/storage/db";
@@ -86,25 +89,94 @@ const CODE_LANGUAGES: { id: CodeLanguage; label: string }[] = [
   { id: "bash", label: "Bash" },
 ];
 
+const MODE_I18N_KEY: Record<TypingMode, string> = {
+  time: "typing.time",
+  words: "typing.words",
+  quotes: "typing.quotes",
+  zen: "typing.zen",
+  custom: "typing.custom",
+  code: "typing.code",
+  "weak-keys": "typing.weakKeys",
+  daily: "typing.daily",
+};
+
+interface CodeMeta {
+  title: string;
+  lines: string[][];
+}
+
+function buildSessionContent(cfg: TypingConfig): {
+  words: string[];
+  codeMeta: CodeMeta | null;
+} {
+  if (cfg.mode === "code") {
+    const meta = generateCodeLines(cfg.codeLanguage ?? "javascript", cfg.seed);
+    return { words: meta.lines.flat(), codeMeta: meta };
+  }
+  return { words: generateText(cfg), codeMeta: null };
+}
+
+function getSubModeKey(cfg: TypingConfig): { subMode: string; langKey: string } {
+  const subMode =
+    cfg.mode === "time"
+      ? String(cfg.timeLimit)
+      : cfg.mode === "words"
+        ? String(cfg.wordCount)
+        : cfg.mode === "code"
+          ? cfg.codeLanguage ?? "javascript"
+          : cfg.mode;
+  const langKey =
+    cfg.mode === "code" ? cfg.codeLanguage ?? "javascript" : cfg.language;
+  return { subMode, langKey };
+}
+
 export function TypingStage() {
   const { locale, t } = useI18n();
   const searchParams = useSearchParams();
 
-  const initialMode = (searchParams.get("mode") as TypingMode) || "time";
-  const initialLang = (searchParams.get("lang") as LanguageCode) || locale || "en";
-  const challengeSeed = searchParams.get("challenge") || undefined;
+  const rawMode = searchParams.get("mode") as TypingMode | null;
+  const initialMode: TypingMode =
+    rawMode && MODES.some((m) => m.id === rawMode) ? rawMode : "time";
+
+  const rawLang = searchParams.get("lang") as LanguageCode | null;
+  const initialLang: LanguageCode =
+    rawLang && ["de", "en", "fr"].includes(rawLang)
+      ? rawLang
+      : locale || "en";
+
+  const rawSub = searchParams.get("sub");
+  const parsedSubNum = rawSub ? Number(rawSub) : NaN;
+  const initialTimeLimit: TimeOption =
+    initialMode === "time" && TIME_OPTIONS.includes(parsedSubNum as TimeOption)
+      ? (parsedSubNum as TimeOption)
+      : 30;
+  const initialWordCount: WordCountOption =
+    (initialMode === "words" || initialMode === "weak-keys" || initialMode === "daily") &&
+    WORD_OPTIONS.includes(parsedSubNum as WordCountOption)
+      ? (parsedSubNum as WordCountOption)
+      : 25;
+  const initialCodeLang: CodeLanguage =
+    initialMode === "code" && rawSub && CODE_LANGUAGES.some((c) => c.id === rawSub)
+      ? (rawSub as CodeLanguage)
+      : initialMode === "code" && rawLang && CODE_LANGUAGES.some((c) => c.id === (rawLang as string))
+        ? (rawLang as unknown as CodeLanguage)
+        : "javascript";
+
+  const rawChallenge = searchParams.get("challenge");
+  const challengeSeed =
+    rawChallenge && rawChallenge.length <= 64 ? rawChallenge : undefined;
 
   const [config, setConfig] = useState<TypingConfig>(() => ({
-    mode: MODES.some((m) => m.id === initialMode) ? initialMode : "time",
-    language: ["de", "en", "fr"].includes(initialLang) ? initialLang : "en",
-    codeLanguage: "javascript",
-    timeLimit: 30,
-    wordCount: 25,
-    punctuation: false,
-    numbers: false,
+    mode: initialMode,
+    language: initialLang,
+    codeLanguage: initialCodeLang,
+    timeLimit: initialTimeLimit,
+    wordCount: initialWordCount,
+    punctuation: searchParams.get("p") === "1",
+    numbers: searchParams.get("n") === "1",
     capitalization: searchParams.get("cap") === "1",
-    strictMode: false,
-    suddenDeath: false,
+    strictMode: searchParams.get("strict") === "1",
+    suddenDeath: searchParams.get("sd") === "1",
     customText: "Practice makes progress. Keep your rhythm smooth and steady.",
     weakKeys: [],
     seed: challengeSeed,
@@ -115,9 +187,15 @@ export function TypingStage() {
   const [customDraft, setCustomDraft] = useState(
     config.customText ?? "Practice makes progress. Keep your rhythm smooth and steady."
   );
+  const [weakKeyDetails, setWeakKeyDetails] = useState<
+    { key: string; errorPct: number }[]
+  >([]);
+  const [ghostPbWpm, setGhostPbWpm] = useState<number | null>(null);
 
   // Typing session state
-  const [words, setWords] = useState<string[]>(() => generateText(config));
+  const initialContent = useMemo(() => buildSessionContent(config), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [words, setWords] = useState<string[]>(initialContent.words);
+  const [codeMeta, setCodeMeta] = useState<CodeMeta | null>(initialContent.codeMeta);
   const [wordIndex, setWordIndex] = useState(0);
   const [committedWords, setCommittedWords] = useState<string[]>([]);
   const [currentInput, setCurrentInput] = useState("");
@@ -154,13 +232,16 @@ export function TypingStage() {
   }, [config.mode, config.language, config.seed]);
 
   const resetSession = useCallback(
-    (nextConfig: TypingConfig = config) => {
+    (nextConfig: TypingConfig = config, preserveWords = false) => {
       if (timerRef.current !== null) {
         window.clearInterval(timerRef.current);
         timerRef.current = null;
       }
-      const nextWords = generateText(nextConfig);
-      setWords(nextWords);
+      if (!preserveWords) {
+        const content = buildSessionContent(nextConfig);
+        setWords(content.words);
+        setCodeMeta(content.codeMeta);
+      }
       setWordIndex(0);
       setCommittedWords([]);
       setCurrentInput("");
@@ -187,6 +268,35 @@ export function TypingStage() {
     [config]
   );
 
+  // Load Ghost PB WPM for current mode + subMode + language
+  useEffect(() => {
+    if (config.mode === "zen") return;
+    let cancelled = false;
+    const { subMode, langKey } = getSubModeKey(config);
+    getTypingSessions()
+      .then((sessions) => {
+        if (cancelled) return;
+        let best = 0;
+        for (const s of sessions) {
+          if (
+            s.mode === config.mode &&
+            s.subMode === subMode &&
+            String(s.language) === String(langKey) &&
+            s.wpm > best
+          ) {
+            best = s.wpm;
+          }
+        }
+        setGhostPbWpm(best > 0 ? best : null);
+      })
+      .catch(() => {
+        if (!cancelled) setGhostPbWpm(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config, status]);
+
   // Load weak keys from IndexedDB when switching to weak-keys mode
   useEffect(() => {
     if (config.mode !== "weak-keys") return;
@@ -194,18 +304,32 @@ export function TypingStage() {
     getKeyStats()
       .then((stats) => {
         if (cancelled) return;
-        const sorted = [...stats]
+        const sortedStats = [...stats]
           .filter((s) => s.hits + s.misses >= 3 && s.misses > 0)
           .sort(
             (a, b) =>
               b.misses / (b.hits + b.misses) - a.misses / (a.hits + a.misses)
           )
-          .slice(0, 5)
-          .map((s) => s.key);
+          .slice(0, 5);
+
+        const details = sortedStats.map((s) => ({
+          key: s.key,
+          errorPct: Math.round((s.misses / (s.hits + s.misses)) * 100),
+        }));
+        setWeakKeyDetails(details);
+
+        const sorted = sortedStats.map((s) => s.key);
         setConfig((prev) => {
-          const next = { ...prev, weakKeys: sorted };
-          setWords(generateText(next));
-          return next;
+          const nextConfig: TypingConfig = {
+            ...prev,
+            weakKeys: sorted,
+          };
+          queueMicrotask(() => {
+            if (!cancelled) {
+              setWords(generateText(nextConfig));
+            }
+          });
+          return nextConfig;
         });
       })
       .catch(() => {});
@@ -696,7 +820,11 @@ export function TypingStage() {
       if (wordIndex + 1 >= words.length) {
         finishSession(nextCommitted, "", zenWords, false);
       } else {
-        setWordIndex(wordIndex + 1);
+        const nextIdx = wordIndex + 1;
+        setWordIndex(nextIdx);
+        if (config.mode === "time" && nextIdx >= words.length - 20) {
+          setWords((prev) => [...prev, ...generateMoreTimeWords(config, 40)]);
+        }
       }
       return;
     }
@@ -759,6 +887,28 @@ export function TypingStage() {
       setCapsLockOn(e.getModifierState("CapsLock"));
     }
 
+    // Zen mode: Shift + Enter finishes session
+    if (config.mode === "zen" && e.key === "Enter" && e.shiftKey) {
+      e.preventDefault();
+      finishSession(committedWords, currentInput, zenWords, false);
+      return;
+    }
+
+    // Zen mode: Backspace steps back into previous zenWords when currentInput is empty
+    if (
+      config.mode === "zen" &&
+      e.key === "Backspace" &&
+      currentInput.length === 0 &&
+      zenWords.length > 0
+    ) {
+      e.preventDefault();
+      const prevWord = (zenWords[zenWords.length - 1] ?? "").normalize("NFC");
+      setZenWords((prev) => prev.slice(0, -1));
+      committedInputRef.current = prevWord;
+      setCurrentInput(prevWord);
+      return;
+    }
+
     // Allow stepping back to previous word with Backspace when current input is empty
     if (
       e.key === "Backspace" &&
@@ -792,13 +942,45 @@ export function TypingStage() {
     return " ";
   }, [config.mode, words, wordIndex, currentInput]);
 
+  const activeGhostPbWpm = config.mode === "zen" ? null : ghostPbWpm;
+  const activeWeakKeyDetails = config.mode === "weak-keys" ? weakKeyDetails : [];
+
+  const ghostPosition = (() => {
+    if (status !== "running" || !activeGhostPbWpm || config.mode === "zen" || words.length === 0) {
+      return null;
+    }
+    let remaining = Math.floor((activeGhostPbWpm * 5 * elapsedMs) / 60000);
+    for (let wIdx = 0; wIdx < words.length; wIdx++) {
+      const len = words[wIdx].length;
+      if (remaining <= len) {
+        return { wordIdx: wIdx, charIdx: remaining };
+      }
+      remaining -= len + 1;
+    }
+    const lastIdx = words.length - 1;
+    return { wordIdx: lastIdx, charIdx: words[lastIdx].length };
+  })();
+
   const timeRemaining = Math.max(
     0,
     Math.ceil((config.timeLimit * 1000 - elapsedMs) / 1000)
   );
 
   if (status === "finished" && result) {
-    return <ResultsView result={result} onRestart={() => resetSession()} />;
+    return (
+      <ResultsView
+        result={result}
+        challengeModifiers={{
+          punctuation: config.punctuation,
+          numbers: config.numbers,
+          capitalization: config.capitalization,
+          strictMode: config.strictMode,
+          suddenDeath: config.suddenDeath,
+        }}
+        onRestart={() => resetSession(config, false)}
+        onRetrySame={() => resetSession(config, true)}
+      />
+    );
   }
 
   return (
@@ -826,7 +1008,7 @@ export function TypingStage() {
                   color: active ? "#ffffff" : "var(--text-secondary)",
                 }}
               >
-                {tr(t, `mode.${m.id}`, m.label)}
+                {tr(t, MODE_I18N_KEY[m.id], m.label)}
               </button>
             );
           })}
@@ -947,7 +1129,7 @@ export function TypingStage() {
                   backgroundColor: "var(--bg-card)",
                 }}
               >
-                @ Punctuation
+                @ {tr(t, "typing.punctuation", "Punctuation")}
               </button>
               <button
                 type="button"
@@ -1001,7 +1183,7 @@ export function TypingStage() {
             }}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Strict
+            {tr(t, "typing.strict", "Strict")}
           </button>
 
           <button
@@ -1017,7 +1199,7 @@ export function TypingStage() {
             }}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
-            Sudden Death
+            {tr(t, "typing.suddenDeath", "Sudden Death")}
           </button>
 
           {config.mode === "custom" && (
@@ -1032,7 +1214,7 @@ export function TypingStage() {
               }}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Edit Custom Text
+              {tr(t, "typing.editCustom", "Edit Custom Text")}
             </button>
           )}
         </div>
@@ -1048,13 +1230,21 @@ export function TypingStage() {
           }}
         >
           <Keyboard className="w-3.5 h-3.5" />
-          Keyboard
+          {tr(t, "typing.virtualKeyboard", "Keyboard")}
         </button>
       </div>
 
       {/* Custom Text Editor */}
       {config.mode === "custom" && showCustomEditor && (
         <div
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setCustomDraft(config.customText ?? "");
+              setShowCustomEditor(false);
+              inputRef.current?.focus({ preventScroll: true });
+            }
+          }}
           className="rounded-2xl border p-4 space-y-3"
           style={{
             backgroundColor: "var(--bg-card-strong)",
@@ -1071,9 +1261,29 @@ export function TypingStage() {
               borderColor: "var(--border-card)",
               color: "var(--text-primary)",
             }}
-            placeholder="Paste or type your custom practice text..."
+            placeholder={tr(
+              t,
+              "typing.customTextPlaceholder",
+              "Paste or type your custom practice text..."
+            )}
           />
           <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCustomDraft(config.customText ?? "");
+                setShowCustomEditor(false);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+              className="px-3.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
+              style={{
+                borderColor: "var(--border-card)",
+                color: "var(--text-secondary)",
+                backgroundColor: "var(--bg-card)",
+              }}
+            >
+              {tr(t, "typing.cancel", "Cancel")}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1083,9 +1293,63 @@ export function TypingStage() {
               className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
               style={{ backgroundColor: "var(--accent)" }}
             >
-              Apply Text
+              {tr(t, "typing.applyCustomText", "Apply Text")}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Weak-Keys Banner */}
+      {config.mode === "weak-keys" && (
+        <div
+          className="rounded-2xl border px-3.5 py-2 flex flex-wrap items-center gap-2 text-xs"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            borderColor: "var(--border-card)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          {activeWeakKeyDetails.length > 0 ? (
+            <>
+              <span>
+                {tr(t, "typing.weakKeysBanner", "Practicing weak keys: {keys}").replace(
+                  "{keys}",
+                  ""
+                ).trim()}
+              </span>
+              {activeWeakKeyDetails.map((item) => (
+                <span
+                  key={item.key}
+                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono font-semibold"
+                  style={{
+                    borderColor: "var(--accent)",
+                    color: "var(--accent)",
+                    backgroundColor: "var(--bg-card-strong)",
+                  }}
+                >
+                  {item.key === " " ? "Space" : item.key}
+                  <span style={{ color: "var(--text-muted)" }}>
+                    {item.errorPct}%
+                  </span>
+                </span>
+              ))}
+            </>
+          ) : config.weakKeys && config.weakKeys.length > 0 ? (
+            <span>
+              {tr(t, "typing.weakKeysBanner", "Practicing weak keys: {keys}").replace(
+                "{keys}",
+                config.weakKeys.join(", ")
+              )}
+            </span>
+          ) : (
+            <span>
+              {tr(
+                t,
+                "typing.weakKeysEmpty",
+                "No weak keys recorded yet — practicing general words"
+              )}
+            </span>
+          )}
         </div>
       )}
 
@@ -1110,6 +1374,25 @@ export function TypingStage() {
             <Flame className="w-4 h-4 inline mr-1" style={{ color: "var(--accent)" }} />
             {liveWpm} WPM
           </span>
+
+          {status === "running" && activeGhostPbWpm !== null && (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border"
+              style={{
+                borderColor:
+                  liveWpm >= activeGhostPbWpm ? "var(--success)" : "var(--border-card)",
+                color:
+                  liveWpm >= activeGhostPbWpm ? "var(--success)" : "var(--text-secondary)",
+                backgroundColor: "var(--bg-card)",
+              }}
+            >
+              {tr(t, "typing.ghostLabel", "Ghost PB")}:{" "}
+              {liveWpm - activeGhostPbWpm >= 0
+                ? `+${liveWpm - activeGhostPbWpm}`
+                : liveWpm - activeGhostPbWpm}{" "}
+              WPM
+            </span>
+          )}
 
           {capsLockOn && (
             <span
@@ -1145,7 +1428,7 @@ export function TypingStage() {
               className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
               style={{ backgroundColor: "var(--success)" }}
             >
-              Finish Zen
+              {tr(t, "typing.finishZen", "Finish Zen")}
             </button>
           )}
           <button
@@ -1160,7 +1443,7 @@ export function TypingStage() {
             }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Restart
+            {tr(t, "typing.restart", "Restart")}
           </button>
         </div>
       </div>
@@ -1237,81 +1520,120 @@ export function TypingStage() {
           <div className="text-base" style={{ color: "var(--text-muted)" }}>
             No text available. Enter custom text above to begin.
           </div>
-        ) : (
-          <div className="font-mono text-xl sm:text-2xl leading-relaxed flex flex-wrap gap-x-3 gap-y-2 select-none">
-            {words.map((word, wIdx) => {
-              const isCurrent = wIdx === wordIndex;
-              const typed = isCurrent
-                ? currentInput
-                : wIdx < wordIndex
-                  ? committedWords[wIdx] ?? ""
-                  : "";
+        ) : (() => {
+          const renderWordToken = (word: string, wIdx: number) => {
+            const isCurrent = wIdx === wordIndex;
+            const typed = isCurrent
+              ? currentInput
+              : wIdx < wordIndex
+                ? committedWords[wIdx] ?? ""
+                : "";
 
-              const extraSlice =
-                typed.length > word.length ? typed.slice(word.length) : "";
+            const extraSlice =
+              typed.length > word.length ? typed.slice(word.length) : "";
 
-              return (
-                <span
-                  key={`${wIdx}-${word}`}
-                  ref={isCurrent ? activeWordRef : null}
-                  className="relative inline-flex items-baseline"
-                >
-                  {word.split("").map((char, cIdx) => {
-                    let color = "var(--text-muted)";
-                    if (cIdx < typed.length) {
-                      color =
-                        typed[cIdx] === char
-                          ? "var(--success)"
-                          : "var(--error)";
-                    } else if (isCurrent) {
-                      color = "var(--text-primary)";
-                    }
+            const isGhostWord = ghostPosition?.wordIdx === wIdx;
 
-                    const showCaretBefore = isCurrent && cIdx === typed.length;
+            return (
+              <span
+                key={`${wIdx}-${word}`}
+                ref={isCurrent ? activeWordRef : null}
+                className="relative inline-flex items-baseline"
+              >
+                {word.split("").map((char, cIdx) => {
+                  let color = "var(--text-muted)";
+                  if (cIdx < typed.length) {
+                    color =
+                      typed[cIdx] === char
+                        ? "var(--success)"
+                        : "var(--error)";
+                  } else if (isCurrent) {
+                    color = "var(--text-primary)";
+                  }
 
-                    return (
-                      <span
-                        key={cIdx}
-                        className="relative"
-                        style={{
-                          color,
-                          textDecoration:
-                            cIdx < typed.length && typed[cIdx] !== char
-                              ? "underline"
-                              : undefined,
-                        }}
-                      >
-                        {showCaretBefore && (
-                          <span
-                            className="absolute -left-[1px] top-1 bottom-1 w-[2px] rounded-full animate-pulse"
-                            style={{ backgroundColor: "var(--caret)" }}
-                          />
-                        )}
-                        {char}
-                      </span>
-                    );
-                  })}
+                  const showCaretBefore = isCurrent && cIdx === typed.length;
+                  const showGhostBefore =
+                    isGhostWord && ghostPosition?.charIdx === cIdx;
 
-                  {extraSlice.split("").map((extraChar, eIdx) => (
+                  return (
                     <span
-                      key={`extra-${eIdx}`}
-                      style={{ color: "var(--error)", opacity: 0.75 }}
+                      key={cIdx}
+                      className="relative"
+                      style={{
+                        color,
+                        textDecoration:
+                          cIdx < typed.length && typed[cIdx] !== char
+                            ? "underline"
+                            : undefined,
+                      }}
                     >
-                      {extraChar}
+                      {showGhostBefore && (
+                        <span
+                          className="absolute -left-[1px] top-1 bottom-1 w-[2px] rounded-full opacity-75 pointer-events-none"
+                          style={{ backgroundColor: "#f59e0b" }}
+                        />
+                      )}
+                      {showCaretBefore && (
+                        <span
+                          className="absolute -left-[1px] top-1 bottom-1 w-[2px] rounded-full animate-pulse"
+                          style={{ backgroundColor: "var(--caret)" }}
+                        />
+                      )}
+                      {char}
                     </span>
-                  ))}
+                  );
+                })}
 
-                  {isCurrent && typed.length >= word.length && (
+                {extraSlice.split("").map((extraChar, eIdx) => (
+                  <span
+                    key={`extra-${eIdx}`}
+                    style={{ color: "var(--error)", opacity: 0.75 }}
+                  >
+                    {extraChar}
+                  </span>
+                ))}
+
+                {isGhostWord &&
+                  (ghostPosition?.charIdx ?? -1) >= word.length && (
                     <span
-                      className="inline-block w-[2px] h-6 align-middle ml-[1px] animate-pulse"
-                      style={{ backgroundColor: "var(--caret)" }}
+                      className="inline-block w-[2px] h-6 align-middle ml-[1px] opacity-75 pointer-events-none"
+                      style={{ backgroundColor: "#f59e0b" }}
                     />
                   )}
-                </span>
-              );
-            })}
-          </div>
-        )}
+
+                {isCurrent && typed.length >= word.length && (
+                  <span
+                    className="inline-block w-[2px] h-6 align-middle ml-[1px] animate-pulse"
+                    style={{ backgroundColor: "var(--caret)" }}
+                  />
+                )}
+              </span>
+            );
+          };
+
+          if (config.mode === "code" && codeMeta) {
+            let flatIdx = 0;
+            return (
+              <div className="font-mono text-lg sm:text-xl leading-relaxed flex flex-col gap-1.5 select-none">
+                {codeMeta.lines.map((lineTokens, lIdx) => (
+                  <div key={lIdx} className="flex flex-wrap gap-x-3 gap-y-1">
+                    {lineTokens.map((token) => {
+                      const tokenIdx = flatIdx;
+                      flatIdx += 1;
+                      return renderWordToken(token, tokenIdx);
+                    })}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          return (
+            <div className="font-mono text-xl sm:text-2xl leading-relaxed flex flex-wrap gap-x-3 gap-y-2 select-none">
+              {words.map((word, wIdx) => renderWordToken(word, wIdx))}
+            </div>
+          );
+        })()}
         </div>
       </div>
 
@@ -1321,8 +1643,14 @@ export function TypingStage() {
         </div>
       )}
 
+      {codeMeta && (
+        <div className="text-right text-xs italic px-2" style={{ color: "var(--text-muted)" }}>
+          — {codeMeta.title}
+        </div>
+      )}
+
       <div
-        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs"
+        className="hidden sm:flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs"
         style={{ color: "var(--text-muted)" }}
       >
         <span>
