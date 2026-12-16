@@ -367,6 +367,32 @@ export function BubblePopGame() {
       }
 
       if (isInputFocused) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      if (e.altKey && e.code === "Space") {
+        if (
+          stateRef.current.status === "playing" ||
+          stateRef.current.status === "paused"
+        ) {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (
+        e.key === "Enter" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (stateRef.current.status === "idle" ||
+          stateRef.current.status === "gameover")
+      ) {
+        e.preventDefault();
+        startGame(stateRef.current.difficulty, stateRef.current.language);
+        return;
+      }
+
       if (stateRef.current.status !== "playing") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -378,7 +404,7 @@ export function BubblePopGame() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleChar]);
+  }, [handleChar, startGame, togglePause]);
 
   const handleMobileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;

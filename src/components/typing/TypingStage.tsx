@@ -127,6 +127,8 @@ export function TypingStage() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [liveWpm, setLiveWpm] = useState(0);
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [isFocused, setIsFocused] = useState(true);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [result, setResult] = useState<TypingSessionResult | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -376,6 +378,8 @@ export function TypingStage() {
   const resetSessionRef = useRef(resetSession);
   const configRef = useRef(config);
   const updateConfigRef = useRef(updateConfig);
+  const statusRef = useRef(status);
+  const showCustomEditorRef = useRef(showCustomEditor);
 
   useEffect(() => {
     committedWordsRef.current = committedWords;
@@ -385,11 +389,37 @@ export function TypingStage() {
     resetSessionRef.current = resetSession;
     configRef.current = config;
     updateConfigRef.current = updateConfig;
-  }, [committedWords, currentInput, zenWords, finishSession, resetSession, config, updateConfig]);
+    statusRef.current = status;
+    showCustomEditorRef.current = showCustomEditor;
+  }, [
+    committedWords,
+    currentInput,
+    zenWords,
+    finishSession,
+    resetSession,
+    config,
+    updateConfig,
+    status,
+    showCustomEditor,
+  ]);
 
-  // Global Tab + Enter quick restart & Alt+key typing shortcuts
+  // Auto-focus typing input immediately on initial page load
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (!document.querySelector('[role="dialog"]')) {
+        inputRef.current?.focus({ preventScroll: true });
+      }
+    }, 30);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // Global Tab + Enter quick restart, Alt+key shortcuts & type-to-focus
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (typeof e.getModifierState === "function") {
+        setCapsLockOn(e.getModifierState("CapsLock"));
+      }
+
       if (e.key === "Tab") {
         e.preventDefault();
         lastTabPressAtRef.current = Date.now();
@@ -406,7 +436,9 @@ export function TypingStage() {
         return;
       }
       if (e.key === "Escape") {
-        inputRef.current?.focus();
+        if (!document.querySelector('[role="dialog"]')) {
+          inputRef.current?.focus({ preventScroll: true });
+        }
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -429,6 +461,28 @@ export function TypingStage() {
         } else if (key === "k") {
           e.preventDefault();
           setShowKeyboard((prev) => !prev);
+        }
+        return;
+      }
+
+      // Type-to-focus: if user starts typing anywhere outside inputs/modals, focus typing box
+      if (
+        statusRef.current !== "finished" &&
+        !showCustomEditorRef.current &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !document.querySelector('[role="dialog"]') &&
+        (e.key.length === 1 || e.key === "Backspace")
+      ) {
+        const active = document.activeElement as HTMLElement | null;
+        const isEditable =
+          active?.tagName === "INPUT" ||
+          active?.tagName === "TEXTAREA" ||
+          active?.tagName === "SELECT" ||
+          active?.isContentEditable;
+        if (!isEditable && inputRef.current && active !== inputRef.current) {
+          inputRef.current.focus({ preventScroll: true });
         }
       }
     };
@@ -676,6 +730,9 @@ export function TypingStage() {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setActiveKey(e.key);
+    if (typeof e.getModifierState === "function") {
+      setCapsLockOn(e.getModifierState("CapsLock"));
+    }
 
     // Allow stepping back to previous word with Backspace when current input is empty
     if (
@@ -694,8 +751,11 @@ export function TypingStage() {
     }
   };
 
-  const handleKeyUp = () => {
+  const handleKeyUp = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setActiveKey(null);
+    if (typeof e.getModifierState === "function") {
+      setCapsLockOn(e.getModifierState("CapsLock"));
+    }
   };
 
   const expectedKey = useMemo(() => {
@@ -1026,6 +1086,19 @@ export function TypingStage() {
             {liveWpm} WPM
           </span>
 
+          {capsLockOn && (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border"
+              style={{
+                borderColor: "#f59e0b",
+                color: "#f59e0b",
+                backgroundColor: "rgba(245, 158, 11, 0.12)",
+              }}
+            >
+              ⇪ Caps Lock
+            </span>
+          )}
+
           {config.mode === "daily" && (
             <span
               className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border"
@@ -1069,13 +1142,28 @@ export function TypingStage() {
 
       {/* Main Typing Box */}
       <div
-        onClick={() => inputRef.current?.focus()}
-        className="relative rounded-3xl border p-6 sm:p-8 min-h-[190px] max-h-[260px] overflow-y-auto cursor-text shadow-lg backdrop-blur-md"
+        onClick={() => inputRef.current?.focus({ preventScroll: true })}
+        className="relative rounded-3xl border p-6 sm:p-8 min-h-[190px] max-h-[260px] overflow-y-auto cursor-text shadow-lg backdrop-blur-md transition-all"
         style={{
           backgroundColor: "var(--bg-card-strong)",
-          borderColor: "var(--border-card)",
+          borderColor: isFocused ? "var(--accent)" : "var(--border-card)",
+          boxShadow: isFocused
+            ? "0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent)"
+            : undefined,
         }}
       >
+        {!isFocused && (
+          <div
+            className="pointer-events-none absolute top-3 right-4 z-20 rounded-full border px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm"
+            style={{
+              borderColor: "var(--border-card)",
+              backgroundColor: "var(--bg-card)",
+              color: "var(--text-muted)",
+            }}
+          >
+            {t("typing.focusHint")}
+          </div>
+        )}
         {/* Mobile-friendly hidden/transparent input */}
         <input
           ref={inputRef}
@@ -1086,6 +1174,8 @@ export function TypingStage() {
           onCompositionEnd={handleCompositionEnd}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
           autoCapitalize="off"
           autoCorrect="off"
           autoComplete="off"
