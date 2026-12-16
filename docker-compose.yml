@@ -1,0 +1,22 @@
+services:
+  bubbletyping:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bubbletyping
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - bubbletyping_data:/data
+    environment:
+      - NODE_ENV=production
+      - DATABASE_PATH=/data/bubbletyping.db
+      - APP_URL=${APP_URL:-https://bubbletyping.tech-karl.dev}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+
+volumes:
+  bubbletyping_data:
