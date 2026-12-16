@@ -136,6 +136,28 @@ describe("generateText", () => {
     expect(words.some((w) => /[.,!?;:]$/.test(w))).toBe(true);
     expect(words.some((w) => /^\d+$/.test(w))).toBe(true);
   });
+
+  it("applies German noun capitalization deterministically", () => {
+    const a = generateText({
+      ...BASE_CONFIG,
+      language: "de",
+      mode: "words",
+      wordCount: 50,
+      capitalization: true,
+      seed: "de-cap-seed",
+    });
+    const b = generateText({
+      ...BASE_CONFIG,
+      language: "de",
+      mode: "words",
+      wordCount: 50,
+      capitalization: true,
+      seed: "de-cap-seed",
+    });
+    expect(a).toEqual(b);
+    expect(a[0][0]).toBe(a[0][0].toLocaleUpperCase("de"));
+    expect(a.some((w) => w[0] === w[0].toLocaleUpperCase("de") && w[0] !== w[0].toLowerCase())).toBe(true);
+  });
 });
 
 describe("calculateMetrics & calculateConsistency", () => {

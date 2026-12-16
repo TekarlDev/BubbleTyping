@@ -216,6 +216,10 @@ export function VirtualKeyboard({
   const rows = LAYOUTS[language] ?? LAYOUTS.en;
   const normalizedActive = activeKey?.toLowerCase() ?? null;
   const normalizedExpected = expectedKey?.toLowerCase() ?? null;
+  const needsShift = Boolean(
+    expectedKey && expectedKey !== expectedKey.toLowerCase() && expectedKey === expectedKey.toUpperCase()
+  );
+  const shiftPressed = activeKey === "Shift";
 
   const matchesKey = (def: KeyDef, target: string | null) => {
     if (!target) return false;
@@ -237,6 +241,33 @@ export function VirtualKeyboard({
       <div className="flex flex-col gap-1.5 items-center">
         {rows.map((row, rIdx) => (
           <div key={rIdx} className="flex gap-1 sm:gap-1.5 justify-center w-full">
+            {rIdx === rows.length - 1 && (
+              <div
+                className={[
+                  "h-8 sm:h-10 px-2.5 sm:px-3 rounded-lg border flex items-center justify-center text-[11px] font-mono font-semibold transition-all duration-75",
+                  ZONE_COLORS["l-pinky"],
+                  shiftPressed ? "scale-95 shadow-inner" : "",
+                ].join(" ")}
+                style={{
+                  backgroundColor: shiftPressed
+                    ? "var(--accent)"
+                    : needsShift
+                      ? "var(--bg-card-strong)"
+                      : "transparent",
+                  borderColor: needsShift ? "var(--accent)" : "var(--border-card)",
+                  color: shiftPressed
+                    ? "#ffffff"
+                    : needsShift
+                      ? "var(--accent)"
+                      : "var(--text-primary)",
+                  boxShadow: needsShift
+                    ? "0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)"
+                    : undefined,
+                }}
+              >
+                ⇧ Shift
+              </div>
+            )}
             {row.map((keyDef, kIdx) => {
               const isPressed = matchesKey(keyDef, normalizedActive);
               const isExpected = matchesKey(keyDef, normalizedExpected);

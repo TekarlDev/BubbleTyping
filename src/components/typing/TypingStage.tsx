@@ -102,6 +102,7 @@ export function TypingStage() {
     wordCount: 25,
     punctuation: false,
     numbers: false,
+    capitalization: searchParams.get("cap") === "1",
     strictMode: false,
     suddenDeath: false,
     customText: "Practice makes progress. Keep your rhythm smooth and steady.",
@@ -207,27 +208,31 @@ export function TypingStage() {
     };
   }, [config.mode]);
 
-  const updateConfig = (patch: Partial<TypingConfig>) => {
-    const nextConfig: TypingConfig = {
-      ...config,
-      ...patch,
-      seed: patch.seed !== undefined ? patch.seed : undefined,
-    };
-    setConfig(nextConfig);
-    if (
-      patch.mode !== undefined ||
-      patch.language !== undefined ||
-      patch.codeLanguage !== undefined ||
-      patch.timeLimit !== undefined ||
-      patch.wordCount !== undefined ||
-      patch.punctuation !== undefined ||
-      patch.numbers !== undefined ||
-      patch.customText !== undefined ||
-      patch.seed !== undefined
-    ) {
-      resetSession(nextConfig);
-    }
-  };
+  const updateConfig = useCallback(
+    (patch: Partial<TypingConfig>) => {
+      const nextConfig: TypingConfig = {
+        ...config,
+        ...patch,
+        seed: patch.seed !== undefined ? patch.seed : undefined,
+      };
+      setConfig(nextConfig);
+      if (
+        patch.mode !== undefined ||
+        patch.language !== undefined ||
+        patch.codeLanguage !== undefined ||
+        patch.timeLimit !== undefined ||
+        patch.wordCount !== undefined ||
+        patch.punctuation !== undefined ||
+        patch.numbers !== undefined ||
+        patch.capitalization !== undefined ||
+        patch.customText !== undefined ||
+        patch.seed !== undefined
+      ) {
+        resetSession(nextConfig);
+      }
+    },
+    [config, resetSession]
+  );
 
   const finishSession = useCallback(
     (
@@ -369,6 +374,8 @@ export function TypingStage() {
 
   const finishSessionRef = useRef(finishSession);
   const resetSessionRef = useRef(resetSession);
+  const configRef = useRef(config);
+  const updateConfigRef = useRef(updateConfig);
 
   useEffect(() => {
     committedWordsRef.current = committedWords;
@@ -376,9 +383,11 @@ export function TypingStage() {
     zenWordsRef.current = zenWords;
     finishSessionRef.current = finishSession;
     resetSessionRef.current = resetSession;
-  }, [committedWords, currentInput, zenWords, finishSession, resetSession]);
+    configRef.current = config;
+    updateConfigRef.current = updateConfig;
+  }, [committedWords, currentInput, zenWords, finishSession, resetSession, config, updateConfig]);
 
-  // Global Tab + Enter quick restart (works on TypingStage and ResultsView)
+  // Global Tab + Enter quick restart & Alt+key typing shortcuts
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Tab") {
@@ -394,6 +403,33 @@ export function TypingStage() {
         e.preventDefault();
         lastTabPressAtRef.current = 0;
         resetSessionRef.current();
+        return;
+      }
+      if (e.key === "Escape") {
+        inputRef.current?.focus();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const key = e.key.toLowerCase();
+        if (key === "c") {
+          e.preventDefault();
+          updateConfigRef.current({
+            capitalization: !configRef.current.capitalization,
+          });
+        } else if (key === "p") {
+          e.preventDefault();
+          updateConfigRef.current({
+            punctuation: !configRef.current.punctuation,
+          });
+        } else if (key === "n") {
+          e.preventDefault();
+          updateConfigRef.current({
+            numbers: !configRef.current.numbers,
+          });
+        } else if (key === "k") {
+          e.preventDefault();
+          setShowKeyboard((prev) => !prev);
+        }
       }
     };
     window.addEventListener("keydown", handleGlobalKeyDown);
@@ -831,6 +867,7 @@ export function TypingStage() {
               <button
                 type="button"
                 onClick={() => updateConfig({ numbers: !config.numbers })}
+                title="Alt + N"
                 className="px-2.5 py-1 rounded-lg border transition-colors cursor-pointer"
                 style={{
                   borderColor: config.numbers
@@ -842,7 +879,26 @@ export function TypingStage() {
                   backgroundColor: "var(--bg-card)",
                 }}
               >
-                # Numbers
+                # {t("typing.numbers")}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateConfig({ capitalization: !config.capitalization })
+                }
+                title="Alt + C"
+                className="px-2.5 py-1 rounded-lg border transition-colors cursor-pointer"
+                style={{
+                  borderColor: config.capitalization
+                    ? "var(--accent)"
+                    : "var(--border-card)",
+                  color: config.capitalization
+                    ? "var(--accent)"
+                    : "var(--text-muted)",
+                  backgroundColor: "var(--bg-card)",
+                }}
+              >
+                Aa {t("typing.capitalization")}
               </button>
             </>
           )}
@@ -1145,9 +1201,40 @@ export function TypingStage() {
         </div>
       )}
 
-      <div className="text-center text-xs" style={{ color: "var(--text-muted)" }}>
-        Tip: Press <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Tab</kbd> +{" "}
-        <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Enter</kbd> to restart quickly
+      <div
+        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs"
+        style={{ color: "var(--text-muted)" }}
+      >
+        <span>
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Tab</kbd>
+          {" + "}
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Enter</kbd>
+          {" "}{t("typing.restart")}
+        </span>
+        <span>·</span>
+        <span>
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Alt</kbd>
+          {" + "}
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>C</kbd>
+          {" "}Aa
+        </span>
+        <span>·</span>
+        <span>
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>Alt</kbd>
+          {" + "}
+          <kbd className="px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border-card)" }}>K</kbd>
+          {" "}{t("typing.virtualKeyboard")}
+        </span>
+        <span>·</span>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("shortcuts:open"))}
+          className="hover:underline cursor-pointer"
+          style={{ color: "var(--accent)" }}
+        >
+          <kbd className="px-1.5 py-0.5 rounded border mr-1" style={{ borderColor: "var(--border-card)", color: "var(--text-muted)" }}>Alt + H</kbd>
+          {t("shortcuts.hintBar")}
+        </button>
       </div>
 
       <VirtualKeyboard

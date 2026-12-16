@@ -23,6 +23,7 @@ export interface TypingConfig {
   wordCount: WordCountOption;
   punctuation: boolean;
   numbers: boolean;
+  capitalization?: boolean;
   strictMode: boolean;
   suddenDeath: boolean;
   customText?: string;

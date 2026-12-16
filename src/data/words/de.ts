@@ -60,3 +60,46 @@ export const DE_WORDS: string[] = [
   "fels", "metall", "eisen", "gold", "silber", "kupfer", "glas", "holz", "papier", "stoff",
   "leder", "gummi", "plastik", "farbe", "pinsel", "stift", "feder", "tinte", "brief", "karte"
 ];
+
+/**
+ * Curated set of German nouns & proper nouns from DE_WORDS for authentic
+ * capitalization practice.
+ */
+export const DE_NOUNS: ReadonlySet<string> = new Set([
+  "prozent", "mark", "jahr", "jahren", "uhr", "millionen", "zeit", "leben",
+  "menschen", "deutschland", "berlin", "tag", "tage", "woche", "monat",
+  "welt", "stadt", "land", "haus", "straße", "wasser", "licht", "luft",
+  "erde", "feuer", "baum", "wald", "berg", "meer", "fluss", "see", "himmel",
+  "sonne", "mond", "stern", "regen", "schnee", "wind", "wolke", "blume",
+  "gras", "tier", "vogel", "fisch", "hund", "katze", "pferd", "freund",
+  "familie", "mutter", "vater", "kind", "kinder", "bruder", "schwester",
+  "frau", "mann", "mädchen", "junge", "leute", "arbeit", "beruf", "schule",
+  "wissen", "buch", "bücher", "wort", "wörter", "satz", "sprache", "stimme",
+  "musik", "lied", "bild", "farbe", "morgen", "abend", "nacht", "mittags",
+  "brücke", "weg", "platz", "markt", "laden", "geschäft", "büro", "firma",
+  "fabrik", "krankenhaus", "arzt", "lehrer", "schüler", "student", "meister",
+  "chef", "kollege", "nachbar", "gast", "kunde", "brot", "butter", "käse",
+  "milch", "kaffee", "tee", "saft", "bier", "wein", "obst", "apfel",
+  "birne", "banane", "orange", "gemüse", "kartoffel", "tomate", "salat",
+  "suppe", "fleisch", "ei", "zucker", "salz", "pfeffer", "öl", "messer",
+  "gabel", "löffel", "teller", "tasse", "glas", "flasche", "topf", "pfanne",
+  "kleidung", "hemd", "hose", "rock", "kleid", "jacke", "mantel", "schuh",
+  "socke", "hut", "mütze", "brille", "tasche", "ring", "körper", "kopf",
+  "haar", "gesicht", "auge", "ohr", "nase", "mund", "zahn", "hals",
+  "schulter", "arm", "hand", "finger", "rücken", "bauch", "herz", "bein",
+  "fuß", "zeh", "gesundheit", "kraft", "mut", "glück", "freude", "angst",
+  "sorge", "ärger", "wut", "ruhe", "frieden", "freiheit", "recht", "gesetz",
+  "regel", "ordnung", "plan", "ziel", "erfolg", "sieg", "fehler", "problem",
+  "lösung", "idee", "gedanke", "traum", "wunsch", "grund", "ursache",
+  "wirkung", "folge", "anfang", "mitte", "ende", "teil", "stück", "menge",
+  "zahl", "nummer", "größe", "gewicht", "länge", "höhe", "tiefe", "breite",
+  "energie", "tempo", "geschwindigkeit", "blase", "schaum", "welle",
+  "tropfen", "strahl", "funke", "flamme", "rauch", "staub", "sand", "stein",
+  "fels", "metall", "eisen", "gold", "silber", "kupfer", "holz", "papier",
+  "stoff", "leder", "gummi", "plastik", "pinsel", "stift", "feder", "tinte",
+  "brief", "karte", "tastatur", "bildschirm", "rechner", "programm", "datei",
+  "ordner", "netzwerk", "internet", "seite", "fenster", "knopf", "maus",
+  "kabel", "strom", "lampe", "tisch", "stuhl", "bett", "schrank", "tür",
+  "wand", "boden", "decke", "dach", "küche", "bad", "zimmer", "wohnung",
+  "garten", "hof",
+]);

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Gamepad2,
+  HelpCircle,
   Keyboard,
   Menu,
   Trophy,
@@ -17,8 +18,10 @@ import {
 import type { AuthMeResponse, AuthUser } from "@/types/api";
 import type { LanguageCode } from "@/types/typing";
 import { useI18n } from "@/lib/i18n/context";
+import { THEMES, applyTheme, getStoredTheme } from "@/lib/themes";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { ShortcutsModal } from "@/components/ShortcutsModal";
 
 const AUDIO_STORAGE_KEY = "bt_muted";
 const LOCALES: { code: LanguageCode; label: string }[] = [
@@ -50,6 +53,7 @@ export function Navbar() {
   const muted = useSyncExternalStore(subscribeAudio, getAudioSnapshot, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [providers, setProviders] = useState({ github: false, google: false });
 
@@ -82,7 +86,7 @@ export function Navbar() {
     };
   }, []);
 
-  const toggleAudio = () => {
+  const toggleAudio = useCallback(() => {
     const nextMuted = !muted;
     try {
       window.localStorage.setItem(AUDIO_STORAGE_KEY, String(nextMuted));
@@ -92,7 +96,34 @@ export function Navbar() {
     window.dispatchEvent(
       new CustomEvent("audio:toggle", { detail: { muted: nextMuted } })
     );
-  };
+  }, [muted]);
+
+  useEffect(() => {
+    const onOpenShortcuts = () => setShortcutsOpen(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "h") {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (key === "m") {
+        e.preventDefault();
+        toggleAudio();
+      } else if (key === "t") {
+        e.preventDefault();
+        const current = getStoredTheme();
+        const idx = THEMES.findIndex((th) => th.id === current);
+        const next = THEMES[(idx + 1) % THEMES.length];
+        applyTheme(next.id);
+      }
+    };
+    window.addEventListener("shortcuts:open", onOpenShortcuts);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("shortcuts:open", onOpenShortcuts);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [toggleAudio]);
 
   const navItems = [
     { href: "/", label: t("nav.typing"), icon: Keyboard },
@@ -177,6 +208,17 @@ export function Navbar() {
           </div>
 
           <ThemeSwitcher />
+
+          {/* Shortcuts Help */}
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label={t("shortcuts.title")}
+            title={`${t("shortcuts.title")} (Alt + H)`}
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-strong)] hover:text-[var(--text-primary)]"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
 
           {/* Audio Mute Toggle */}
           <button
@@ -307,6 +349,11 @@ export function Navbar() {
         user={authUser}
         providers={providers}
         onAuthChange={refreshAuth}
+      />
+
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
     </header>
   );

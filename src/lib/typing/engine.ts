@@ -1,5 +1,5 @@
 import { EN_WORDS } from "@/data/words/en";
-import { DE_WORDS } from "@/data/words/de";
+import { DE_NOUNS, DE_WORDS } from "@/data/words/de";
 import { FR_WORDS } from "@/data/words/fr";
 import { EN_QUOTES, type QuoteEntry } from "@/data/quotes/en";
 import { DE_QUOTES } from "@/data/quotes/de";
@@ -75,16 +75,26 @@ export function pickCodeSnippet(
 
 const PUNCTUATION_MARKS = [",", ",", ".", ".", "!", "?", ";", ":"];
 
+function capitalizeWord(word: string, language: LanguageCode): string {
+  if (!word) return word;
+  return word.charAt(0).toLocaleUpperCase(language) + word.slice(1);
+}
+
 function applyModifiers(
   words: string[],
-  options: { punctuation: boolean; numbers: boolean },
+  options: {
+    punctuation: boolean;
+    numbers: boolean;
+    capitalization: boolean;
+    language: LanguageCode;
+  },
   rng: () => number
 ): string[] {
-  if (!options.punctuation && !options.numbers) {
+  if (!options.punctuation && !options.numbers && !options.capitalization) {
     return words;
   }
 
-  let capitalizeNext = options.punctuation;
+  let capitalizeNext = options.punctuation || options.capitalization;
 
   return words.map((word, index) => {
     // Optionally replace/inject a number token (skip the very first word)
@@ -99,12 +109,19 @@ function applyModifiers(
 
     let nextWord = word;
 
-    if (options.punctuation) {
-      if (capitalizeNext && nextWord.length > 0) {
-        nextWord = nextWord[0].toUpperCase() + nextWord.slice(1);
-        capitalizeNext = false;
-      }
+    const shouldCapitalize =
+      capitalizeNext ||
+      (options.capitalization &&
+        (options.language === "de"
+          ? DE_NOUNS.has(nextWord.toLowerCase()) || rng() < 0.15
+          : rng() < 0.35));
 
+    if (shouldCapitalize && nextWord.length > 0) {
+      nextWord = capitalizeWord(nextWord, options.language);
+      capitalizeNext = false;
+    }
+
+    if (options.punctuation) {
       if (index === words.length - 1) {
         if (!/[.!?]$/.test(nextWord)) {
           nextWord += ".";
@@ -171,7 +188,12 @@ export function generateText(config: TypingConfig): string[] {
     const raw = sampleWords(corpus, count, rng);
     return applyModifiers(
       raw,
-      { punctuation: config.punctuation, numbers: config.numbers },
+      {
+        punctuation: config.punctuation,
+        numbers: config.numbers,
+        capitalization: Boolean(config.capitalization),
+        language: config.language,
+      },
       rng
     );
   }
@@ -203,7 +225,12 @@ export function generateText(config: TypingConfig): string[] {
         }
         return applyModifiers(
           words,
-          { punctuation: config.punctuation, numbers: config.numbers },
+          {
+            punctuation: config.punctuation,
+            numbers: config.numbers,
+            capitalization: Boolean(config.capitalization),
+            language: config.language,
+          },
           rng
         );
       }
@@ -212,7 +239,12 @@ export function generateText(config: TypingConfig): string[] {
     const fallback = sampleWords(corpus, count, rng);
     return applyModifiers(
       fallback,
-      { punctuation: config.punctuation, numbers: config.numbers },
+      {
+        punctuation: config.punctuation,
+        numbers: config.numbers,
+        capitalization: Boolean(config.capitalization),
+        language: config.language,
+      },
       rng
     );
   }
@@ -226,7 +258,12 @@ export function generateText(config: TypingConfig): string[] {
   const raw = sampleWords(corpus, count, rng);
   return applyModifiers(
     raw,
-    { punctuation: config.punctuation, numbers: config.numbers },
+    {
+      punctuation: config.punctuation,
+      numbers: config.numbers,
+      capitalization: Boolean(config.capitalization),
+      language: config.language,
+    },
     rng
   );
 }
