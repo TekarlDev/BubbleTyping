@@ -17,6 +17,10 @@ services:
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - IMPRINT_OPERATOR=${IMPRINT_OPERATOR:-tech-karl.dev}
+      - IMPRINT_NAME=${IMPRINT_NAME:-}
+      - IMPRINT_ADDRESS=${IMPRINT_ADDRESS:-}
+      - IMPRINT_EMAIL=${IMPRINT_EMAIL:-contact@tech-karl.dev}
 
 volumes:
   bubbletyping_data:
