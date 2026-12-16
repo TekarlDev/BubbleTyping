@@ -142,6 +142,7 @@ export function TypingStage() {
   const streakRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const committedWordsRef = useRef(committedWords);
   const currentInputRef = useRef(currentInput);
@@ -175,9 +176,12 @@ export function TypingStage() {
       telemetryRef.current = [];
       keyStatsRef.current = {};
       streakRef.current = 0;
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
 
       setTimeout(() => {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       }, 20);
     },
     [config]
@@ -524,13 +528,34 @@ export function TypingStage() {
     };
   }, [status, config.mode, config.timeLimit]);
 
-  // Keep active word scrolled into view
+  // Keep active line scrolled smoothly inside the typing viewport only
   useEffect(() => {
-    activeWordRef.current?.scrollIntoView({
-      block: "nearest",
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (config.mode === "zen") {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      return;
+    }
+
+    if (wordIndex === 0) {
+      container.scrollTop = 0;
+      return;
+    }
+
+    const activeEl = activeWordRef.current;
+    if (!activeEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    const relativeTop = activeRect.top - containerRect.top + container.scrollTop;
+    const targetTop = Math.max(0, relativeTop - 52);
+
+    container.scrollTo({
+      top: targetTop,
       behavior: "smooth",
     });
-  }, [wordIndex]);
+  }, [wordIndex, zenWords.length, config.mode]);
 
   const recordKeystroke = (expectedChar: string | undefined, typedChar: string) => {
     const now = performance.now();
@@ -1143,7 +1168,7 @@ export function TypingStage() {
       {/* Main Typing Box */}
       <div
         onClick={() => inputRef.current?.focus({ preventScroll: true })}
-        className="relative rounded-3xl border p-6 sm:p-8 min-h-[190px] max-h-[260px] overflow-y-auto cursor-text shadow-lg backdrop-blur-md transition-all"
+        className="relative rounded-3xl border shadow-lg backdrop-blur-md cursor-text transition-all overflow-hidden"
         style={{
           backgroundColor: "var(--bg-card-strong)",
           borderColor: isFocused ? "var(--accent)" : "var(--border-card)",
@@ -1164,7 +1189,7 @@ export function TypingStage() {
             {t("typing.focusHint")}
           </div>
         )}
-        {/* Mobile-friendly hidden/transparent input */}
+        {/* Mobile-friendly hidden input isolated outside the scroll container */}
         <input
           ref={inputRef}
           type="text"
@@ -1181,8 +1206,12 @@ export function TypingStage() {
           autoComplete="off"
           spellCheck={false}
           aria-label="Typing input"
-          className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10 text-base"
+          className="pointer-events-none absolute top-0 left-0 w-px h-px opacity-0 text-base"
         />
+        <div
+          ref={scrollContainerRef}
+          className="p-6 sm:p-8 pb-14 min-h-[190px] max-h-[260px] overflow-y-auto"
+        >
 
         {config.mode === "zen" ? (
           <div className="font-mono text-xl sm:text-2xl leading-relaxed flex flex-wrap gap-x-3 gap-y-2">
@@ -1283,6 +1312,7 @@ export function TypingStage() {
             })}
           </div>
         )}
+        </div>
       </div>
 
       {quoteAuthor && (
