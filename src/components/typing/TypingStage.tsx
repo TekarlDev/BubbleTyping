@@ -205,7 +205,7 @@ export function TypingStage() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [liveWpm, setLiveWpm] = useState(0);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [isFocused, setIsFocused] = useState(true);
+  const [isFocused, setIsFocused] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [result, setResult] = useState<TypingSessionResult | null>(null);
 
@@ -295,7 +295,7 @@ export function TypingStage() {
     return () => {
       cancelled = true;
     };
-  }, [config, status]);
+  }, [config, result]);
 
   // Load weak keys from IndexedDB when switching to weak-keys mode
   useEffect(() => {
@@ -549,8 +549,30 @@ export function TypingStage() {
       }
 
       if (e.key === "Tab") {
-        e.preventDefault();
-        lastTabPressAtRef.current = Date.now();
+        const active = document.activeElement;
+        const isInteractiveNonTyping =
+          active !== null &&
+          active !== inputRef.current &&
+          (active.tagName === "A" ||
+            active.tagName === "BUTTON" ||
+            active.tagName === "TEXTAREA" ||
+            active.tagName === "SELECT" ||
+            active.tagName === "INPUT");
+        if (
+          document.querySelector('[role="dialog"]') ||
+          showCustomEditorRef.current ||
+          isInteractiveNonTyping
+        ) {
+          return;
+        }
+        if (
+          active === inputRef.current ||
+          active === document.body ||
+          statusRef.current === "finished"
+        ) {
+          e.preventDefault();
+          lastTabPressAtRef.current = Date.now();
+        }
         return;
       }
       if (

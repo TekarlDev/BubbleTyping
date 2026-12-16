@@ -1,5 +1,12 @@
 const CACHE_NAME = "bubbletyping-v2";
-const STATIC_SHELL = ["/", "/dashboard", "/manifest.webmanifest", "/icons/icon.svg"];
+const STATIC_SHELL = [
+  "/",
+  "/dashboard",
+  "/arcade",
+  "/leaderboard",
+  "/manifest.webmanifest",
+  "/icons/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -37,8 +44,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
+  // NEVER cache cross-origin requests
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   // NEVER cache any /api/* endpoints
   if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Skip caching Next.js RSC requests
+  if (url.searchParams.has("_rsc")) {
     return;
   }
 
@@ -79,7 +96,7 @@ self.addEventListener("fetch", (event) => {
           caches.match(request).then((cached) => {
             if (cached) return cached;
             if (request.mode === "navigate") {
-              return caches.match("/");
+              return caches.match("/").then((fallback) => fallback ?? Response.error());
             }
             return Response.error();
           })

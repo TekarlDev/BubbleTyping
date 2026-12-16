@@ -6,12 +6,36 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { PwaRegister } from "@/components/PwaRegister";
 import { SyncProvider } from "@/components/SyncProvider";
+import { getAppUrl } from "@/lib/env";
+
+const APP_TITLE = "BubbleTyping 2.0 — Modern Typing & Bubble-Pop Arcade";
+const APP_DESCRIPTION =
+  "Offline-first typing speed trainer with code & weak-key practice, WPM analytics, and bubble-pop arcade.";
 
 export const metadata: Metadata = {
-  title: "BubbleTyping 2.0 — Modern Typing & Bubble-Pop Arcade",
-  description:
-    "Offline-first typing speed trainer with code & weak-key practice, WPM analytics, and bubble-pop arcade.",
+  metadataBase: getAppUrl(),
+  title: APP_TITLE,
+  description: APP_DESCRIPTION,
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "BubbleTyping",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

@@ -149,6 +149,13 @@ export function BubbleCanvas() {
       }
     };
 
+    const handleResize = () => {
+      resize();
+      if (reducedMotion) {
+        drawStaticFrame();
+      }
+    };
+
     let rafId: number | null = null;
     let lastTime = performance.now();
 
@@ -245,7 +252,7 @@ export function BubbleCanvas() {
       }
     };
 
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", handleResize);
     document.addEventListener("visibilitychange", handleVisibility);
     motionQuery.addEventListener("change", handleMotionChange);
     window.addEventListener("theme:change", handleThemeChange);
@@ -255,7 +262,7 @@ export function BubbleCanvas() {
 
     return () => {
       stopLoop();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", handleVisibility);
       motionQuery.removeEventListener("change", handleMotionChange);
       window.removeEventListener("theme:change", handleThemeChange);

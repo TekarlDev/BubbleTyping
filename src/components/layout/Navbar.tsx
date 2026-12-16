@@ -25,6 +25,14 @@ import { ShortcutsModal } from "@/components/ShortcutsModal";
 import { BubbleLogo } from "@/components/BubbleLogo";
 
 const AUDIO_STORAGE_KEY = "bt_muted";
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  invalid_state: "Your sign-in session expired. Please try signing in again.",
+  oauth_failed: "OAuth sign-in failed. Please try again.",
+  provider_unconfigured: "This sign-in provider is not configured.",
+  access_denied: "Sign-in was cancelled or access was denied.",
+  missing_code: "Sign-in response was incomplete. Please try again.",
+};
+const DEFAULT_AUTH_ERROR_MESSAGE = "Sign-in failed. Please try again.";
 const LOCALES: { code: LanguageCode; label: string }[] = [
   { code: "de", label: "DE" },
   { code: "en", label: "EN" },
@@ -57,6 +65,7 @@ export function Navbar() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [providers, setProviders] = useState({ github: false, google: false });
+  const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -100,8 +109,39 @@ export function Navbar() {
   }, [muted]);
 
   useEffect(() => {
+    let cancelled = false;
+    try {
+      const url = new URL(window.location.href);
+      const rawError = url.searchParams.get("authError");
+      if (rawError !== null) {
+        const message = Object.prototype.hasOwnProperty.call(
+          AUTH_ERROR_MESSAGES,
+          rawError
+        )
+          ? AUTH_ERROR_MESSAGES[rawError]
+          : DEFAULT_AUTH_ERROR_MESSAGE;
+        queueMicrotask(() => {
+          if (!cancelled) setAuthErrorMessage(message);
+        });
+        url.searchParams.delete("authError");
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const onOpenShortcuts = () => setShortcutsOpen(true);
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        return;
+      }
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const key = e.key.toLowerCase();
       if (key === "h") {
@@ -159,6 +199,7 @@ export function Navbar() {
               <Link
                 key={href}
                 href={href}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${
                   active
                     ? "bg-[var(--accent)] text-white shadow-sm"
@@ -270,6 +311,7 @@ export function Navbar() {
                 <Link
                   key={href}
                   href={href}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     active
@@ -334,6 +376,22 @@ export function Navbar() {
       )}
 
       </header>
+
+      {authErrorMessage && (
+        <div role="alert" className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-[var(--bg-card-strong)] px-4 py-2.5 text-sm text-[var(--text-primary)] shadow-sm backdrop-blur-xl">
+            <span>{authErrorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setAuthErrorMessage(null)}
+              aria-label="Dismiss sign-in error"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <AuthModal
         open={authModalOpen}

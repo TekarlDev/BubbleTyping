@@ -357,6 +357,8 @@ export function BubblePopGame() {
       const isInputFocused =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
 
+      if (document.querySelector('[role="dialog"]')) return;
+
       if (e.key === "Escape") {
         if (stateRef.current.status === "playing") {
           e.preventDefault();
@@ -367,9 +369,17 @@ export function BubblePopGame() {
         return;
       }
 
-      if (document.querySelector('[role="dialog"]')) return;
-
       if (e.key === "Tab") {
+        const active = document.activeElement;
+        const isInteractive =
+          active !== null &&
+          active !== mobileInputRef.current &&
+          (active.tagName === "A" ||
+            active.tagName === "BUTTON" ||
+            active.tagName === "TEXTAREA" ||
+            active.tagName === "SELECT" ||
+            active.tagName === "INPUT");
+        if (isInteractive) return;
         e.preventDefault();
         lastTabPressAtRef.current = Date.now();
         return;
@@ -430,6 +440,20 @@ export function BubblePopGame() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleChar, startGame, togglePause]);
+
+  // Auto-pause when tab becomes hidden during active play
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && stateRef.current.status === "playing") {
+        const paused = { ...stateRef.current, status: "paused" as const };
+        stateRef.current = paused;
+        setGameState(paused);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
 
   const handleMobileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -505,7 +529,10 @@ export function BubblePopGame() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1" aria-label="Lives">
+          <div
+            className="flex items-center gap-1"
+            aria-label={`Lives: ${gameState.lives} / ${gameState.maxLives}`}
+          >
             {Array.from({ length: gameState.maxLives }).map((_, idx) => (
               <Heart
                 key={idx}
@@ -584,7 +611,10 @@ export function BubblePopGame() {
             <>
               <button
                 type="button"
-                onClick={togglePause}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePause();
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
                 style={{
                   borderColor: "var(--border-card)",
@@ -603,7 +633,10 @@ export function BubblePopGame() {
               </button>
               <button
                 type="button"
-                onClick={() => startGame(gameState.difficulty, gameState.language)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startGame(gameState.difficulty, gameState.language);
+                }}
                 title="Alt + R / Tab + Enter"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
                 style={{
@@ -622,7 +655,7 @@ export function BubblePopGame() {
       {/* Playfield */}
       <div
         onClick={() => mobileInputRef.current?.focus()}
-        className="relative w-full h-[460px] sm:h-[520px] rounded-3xl border overflow-hidden shadow-xl backdrop-blur-md select-none"
+        className="relative w-full h-[min(460px,52dvh)] sm:h-[500px] rounded-3xl border overflow-hidden shadow-xl backdrop-blur-md select-none"
         style={{
           backgroundColor: "var(--bg-card-strong)",
           borderColor: "var(--border-card)",
@@ -719,7 +752,10 @@ export function BubblePopGame() {
             </div>
             <button
               type="button"
-              onClick={() => startGame()}
+              onClick={(e) => {
+                e.stopPropagation();
+                startGame();
+              }}
               className="inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold text-white shadow-lg transition-transform active:scale-95 cursor-pointer"
               style={{ backgroundColor: "var(--accent)" }}
             >
@@ -735,7 +771,10 @@ export function BubblePopGame() {
             <div className="text-2xl font-bold text-white">Paused</div>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePause();
+              }}
               className="inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
               style={{ backgroundColor: "var(--accent)" }}
             >
@@ -771,7 +810,10 @@ export function BubblePopGame() {
             </div>
             <button
               type="button"
-              onClick={() => startGame()}
+              onClick={(e) => {
+                e.stopPropagation();
+                startGame();
+              }}
               className="inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold text-white cursor-pointer"
               style={{ backgroundColor: "var(--accent)" }}
             >
